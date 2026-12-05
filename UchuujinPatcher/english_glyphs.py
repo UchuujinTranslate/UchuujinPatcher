@@ -18,21 +18,24 @@
 
 # char: (glyph code, advance, first row, art lines)
 GLYPHS = {
-    "!": (0xDAD, 2, 2, [
+    # ! and ? start a row below the capitals and leave 2 rows above the dot,
+    # so they don't stand taller than the letters (the dot sits on the same
+    # rows as the period)
+    "!": (0xDAD, 2, 3, [
         " ##", " ##", " ##", " ##", " ##", " ##", " ##", " ##", " ##",
-        "", "", "",
+        "", "",
         " ##", " ##"]),
-    "?": (0xDAE, 5, 2, [
+    "?": (0xDAE, 5, 3, [
+        "  .++.  ",
         " +####+ ",
-        "##+  +##",
+        "+#+  +#+",
         "##    ##",
-        "      ##",
         "     +#+",
         "    +#+ ",
         "   +#+  ",
         "   ##   ",
         "   ##   ",
-        "", "", "",
+        "", "",
         "   ##   ",
         "   ##   "]),
     ":": (0xDA7, 2, 8, [
@@ -101,12 +104,65 @@ GLYPHS = {
         " +##+    .#",
         "##++##  ###",
         "+#  +####+"]),
+    # * and & had only the full-width Japanese glyphs (18 pixel cells)
+    "*": (0xD70, 4, 2, [
+        "   ##   ",
+        "## ## ##",
+        " ###### ",
+        "  ####  ",
+        " ###### ",
+        "## ## ##",
+        "   ##   "]),
+    "&": (0xD72, 6, 2, [
+        "   +###+   ",
+        "  ##+ +##  ",
+        "  ##   ##  ",
+        "  ##  +#+  ",
+        "   ##+#+   ",
+        "   +##+    ",
+        "  +####  ##",
+        " +#+ +## ##",
+        " ##   +###+",
+        " ##    +## ",
+        " ##+   +###",
+        " +##++##+##",
+        "  +####+ ##"]),
+    "+": (0xD6D, 4, 6, [
+        "   ##   ",
+        "   ##   ",
+        "########",
+        "########",
+        "   ##   ",
+        "   ##   "]),
+    "[": (0xD68, 3, 2, ["#####"] + ["##"] * 13 + ["#####"]),
+    "]": (0xD69, 3, 2, ["#####"] + ["   ##"] * 13 + ["#####"]),
+    "¥": (0xD74, 6, 2, [
+        "##      ##",
+        "+#+    +#+",
+        " ##    ## ",
+        " +#+  +#+ ",
+        "  ##  ##  ",
+        "  +#++#+  ",
+        "##########",
+        "    ##    ",
+        "##########",
+        "    ##    ",
+        "    ##    ",
+        "    ##    ",
+        "    ##    "]),
     # the apostrophe reuses the slot the original patch already used
     "'": (0x0C, 2, 2, [
         " ##",
         " ##",
         " ##",
         " +#"]),
+}
+
+# Letters drawn as the "e" glyph with an accent above (café, Caffè).
+# char: (glyph code, accent art drawn on rows 3-4, centred on the letter)
+ACCENTED = {
+    "é": (0xD6A, ["  +#", " +#+"]),
+    "è": (0xD6B, ["#+  ", "+#+ "]),
 }
 
 # Other characters drawn with one of the glyphs above.
@@ -120,7 +176,8 @@ ALIASES = {
 # glyph of the plain character (which may be one of the glyphs above).
 FULLWIDTH = {
     "！": "!", "？": "?", "（": "(", "）": ")", "：": ":", "；": ";",
-    "，": ",", "．": ".", "＃": "#", "＆": "&", "―": "—",
+    "，": ",", "．": ".", "＃": "#", "＆": "&", "＊": "*", "―": "—",
+    "＋": "+", "［": "[", "］": "]", "￥": "¥", "。": ".", "、": ",",
 }
 
 
@@ -130,6 +187,7 @@ GLYPH_LIMIT = 0xDB3
 def char_codes():
     """char -> glyph code for the characters this module redraws."""
     codes = {ch: spec[0] for ch, spec in GLYPHS.items()}
+    codes.update({ch: spec[0] for ch, spec in ACCENTED.items()})
     codes.update({alias: codes[ch] for alias, ch in ALIASES.items()})
     return codes
 

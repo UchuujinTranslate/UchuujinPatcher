@@ -18,8 +18,10 @@ from functools import lru_cache
 # 168 units of text measured 333px). The text box is 371px wide and the text
 # starts 10px inside it, so the usable width is ~351px = ~175 units.
 MAX_WIDTH = 174
-# The "next" arrow is drawn over the right end of the last text row.
-LAST_LINE_WIDTH = 166
+# The "next" arrow is drawn over the right end of the last text row. In
+# PPSSPP a 165 unit last row ("...the Princess herself.") touched the arrow
+# and a 156 unit row cleared it.
+LAST_LINE_WIDTH = 160
 # Glyphs per line before the game wraps on its own. patch_eboot.py passes
 # this to armips as LINE_COLS, so the game and the layout always agree.
 # The original game used 22 and an earlier patch raised it to 41. Setting it
@@ -97,13 +99,65 @@ def split_words(codes):
     return words
 
 
+def join_words(words):
+    row = []
+    for word in words:
+        if row:
+            row.append(SPACE)
+        row.extend(word)
+    return row
+
+
+def balanced_rows(words, count, widths, limits, first_index=0):
+    """Put words on `count` rows so the rows are about the same width.
+
+    A greedy wrap fills each row as far as it goes and can leave a single
+    word on the last row ("...they already have a / pet!"). This picks the
+    breaks that keep every row inside the box with the least uneven right
+    edge. Returns the rows, or None if the words do not fit on `count` rows."""
+    n = len(words)
+    inf = float("inf")
+    # best[k][i]: (cost, previous break) for the first i words on k rows
+    best = [[(inf, None)] * (n + 1) for _ in range(count + 1)]
+    best[0][0] = (0, None)
+    for k in range(1, count + 1):
+        index = first_index + k - 1
+        for i in range(1, n + 1):
+            for j in range(i - 1, -1, -1):
+                if best[k - 1][j][0] == inf:
+                    continue
+                row = join_words(words[j:i])
+                if not fits(row, widths, limits, index):
+                    break
+                slack = limits.width(index) - line_width(row, widths)
+                cost = best[k - 1][j][0] + slack * slack
+                if cost < best[k][i][0]:
+                    best[k][i] = (cost, j)
+    if best[count][n][0] == inf:
+        return None
+    rows, i = [], n
+    for k in range(count, 0, -1):
+        j = best[k][i][1]
+        rows.append(join_words(words[j:i]))
+        i = j
+    return rows[::-1]
+
+
 def wrap_line(codes, widths, limits, first_index=0):
-    """Greedy word wrap of one logical line.
+    """Word wrap of one logical line, with rows of about the same width.
 
     first_index is the row the line starts on (the last row is narrower).
     Returns a list of lines."""
     if fits(codes, widths, limits, first_index):
         return [codes]
+    lines = greedy_wrap(codes, widths, limits, first_index)
+    balanced = balanced_rows(split_words(codes), len(lines), widths, limits,
+                             first_index)
+    return balanced or lines
+
+
+def greedy_wrap(codes, widths, limits, first_index=0):
+    """Fill each row as far as it goes."""
     lines, cur = [], []
 
     def index():
@@ -133,13 +187,17 @@ def layout(codes, widths, limits=None):
     """Lay out one message.
 
     Lines the translator already broke are kept if they fit. Lines that are
-    too wide are wrapped, and if that needs more than max_lines the whole
-    message is reflowed to use as few lines as possible.
+    too wide are wrapped, and if the whole message reflowed needs fewer rows
+    than that, it is reflowed instead (keeping a translator's break would
+    otherwise often leave one word on a row of its own).
 
     Returns (codes, line_count)."""
     limits = limits or Limits()
     trailing_newline = bool(codes) and codes[-1] == NEWLINE
-    body = codes[:-1] if trailing_newline else codes
+    body = list(codes)
+    # an empty row at the end (text ending in "\n\n") only takes up room
+    while body and body[-1] == NEWLINE:
+        body.pop()
 
     logical = [[]]
     for c in body:
@@ -152,7 +210,7 @@ def layout(codes, widths, limits=None):
     for line in logical:
         lines.extend(wrap_line(line, widths, limits, len(lines)))
 
-    if len(lines) > limits.max_lines:
+    if len(lines) > len(logical) or len(lines) > limits.max_lines:
         flat = []
         for line in logical:
             if flat and line:
@@ -338,7 +396,13 @@ def paginate(codes, widths, limits=None):
                 best = (score, [rows_a, rows_b])
         if best:
             boxes = best[1]
-    return boxes
+
+    # even out the rows inside each box
+    evened = []
+    for rows in boxes:
+        words = [w for row in rows for w in split_words(row)]
+        evened.append(balanced_rows(words, len(rows), widths, limits) or rows)
+    return evened
 
 
 def fit_bytes(data, widths, split=False, limits=None):

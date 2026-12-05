@@ -1,8 +1,33 @@
 # Changelog
 
-## Movies (2026-10-29, not committed)
+## Text display, second pass (2026-12-05)
 
-The game has four movies, `op`, `yokoku`, `koutyou` and `ed`, stored as `.pmf` files on the iso.
+Found by laying out all 10,742 translated strings with the patched font and by playing the start of a new game in PPSSPP.
+
+- **Typography cleanup** (`sc/text_cleanup.py`, applied to translated text only; the translation files are unchanged):
+  - runs of periods and ellipses (`……`, `......`, `…….`, `..`) become one `…` (about 3,400 strings)
+  - `! ?` and `… !` lose the space (`!?`, `…!`)
+  - `--`, `——` and `ーー` become one `—`
+  - double spaces and spaces at the start or end of a row are removed
+  - a space is added after `！` `？` `。` when a letter follows (`Sir！#94` showed as `Sir!#94`)
+- **Line breaking** (`sc/text_layout.py`):
+  - wrapped rows are balanced instead of filled greedily, so a message no longer ends with one word on its own row (338 cases before, 18 after, all from the translator's own line breaks)
+  - if a translator's line break forces a wrap, the whole message is reflowed when that needs fewer rows
+  - empty rows at the end of a message are dropped (4 messages were reported as overflowing because of them)
+  - the last row is now 160 units wide instead of 166: a 165 unit row touched the "next" arrow in PPSSPP
+- **Font** (`font_patch.py`, `english_glyphs.py`):
+  - `r` is redrawn 6 pixels wide with an arm shaped like the `n` shoulder, so it fills its space like the other letters instead of leaving a 3 pixel gap (`spir it`, `Naganohar a`)
+  - the digits keep the font's own shapes but are narrowed to 10 pixels (6 and 9: 9 pixels) (by removing columns that repeat their neighbour) and centred in even 12 pixel cells (`1`: 8). They were 6 to 12 pixels wide with uneven gaps, `12` and `23` touched, and `0` was as wide as `O`. `0` loses its two middle columns so it stays an oval, `4` loses the tip of its diagonal and one pixel of its crossbar so its stem stays 2 pixels wide and the crossbar still reaches past it, `9` is the `6` turned upside down, and `1` is redrawn with the same grey edge pixels as the others
+  - the `g`'s loop is redrawn on the last 3 rows of the glyph, as deep as `p` and `y`, with grey corners like the top of `?` (moving the `g` down a row had squeezed it)
+  - `?` and `!` are one row shorter (they started at the top of the capitals and stood taller than the letters), and the top of `?` is rounded like the `0`; `!` gets the 2 pixel margins of `i` and `l`, so it no longer sits against the letter before it
+  - new glyphs for `*`, `&`, `+`, `[`, `]`, `¥`, `é` and `è`, which used 18 pixel Japanese cells or did not exist (`*Sigh*` had wide gaps, `Caffè` showed as `Caff e`)
+- An unknown character in a translation no longer stops the build to wait for a key press.
+
+Still in the translations, not fixable by the patcher: a few strings with untranslated Japanese (`sc/0050`, `0060`, `0062`), translator notes shown in game (`[SHORTEN THIS IF...]` in `sc/0098`, `[Hakase's name means professor joke]` in `sc/0027`), and the 5 long messages in `work/layout_report.txt`.
+
+## Movies (2026-10-29, committed in `7ae64a8`)
+
+The game has four movies, `op`, `yokoku`, `koutyou` and `ed`, stored as `.pmf` files on the iso. `op` (the anime opening) plays at boot and after the first scene; `yokoku` (the "Stella Wars" trailer, orange "WHAT ROSE TO THEM" titles with Japanese subtitles) plays when a new game starts.
 
 - `video_tools.py`: splits a PMF into H.264 video and ATRAC3+ audio and converts it to MP4 with ffmpeg (needs ffmpeg: `winget install Gyan.FFmpeg`). ffmpeg cannot read the audio from the PMF directly, so the ATRAC3+ frames are demuxed and wrapped in an OMA header first.
 - `pmf_mux.py`: builds a PMF again from H.264 access units and the ATRAC3+ frames. Re-muxing the original `op.pmf` gives identical video frames and timestamps (all 2696) and bit-identical audio when decoded.

@@ -11,9 +11,9 @@ try:
 except ImportError:
     import console
 try:
-    from sc import text_layout
+    from sc import text_layout, text_cleanup
 except ImportError:
-    from UchuujinPatcher.sc import text_layout
+    from UchuujinPatcher.sc import text_layout, text_cleanup
 try:
     import english_glyphs
 except ImportError:
@@ -159,6 +159,8 @@ def patch_translations(filename):
     meta2 = json.load(open(meta2, 'r', encoding='utf-8'))
     def encode(asc, english=False):
         table = build_table(english)
+        if english:
+            asc = text_cleanup.clean(asc)
         ret = b""
         length = len(asc)
         asc += "[{FFFF}]"
@@ -182,7 +184,6 @@ def patch_translations(filename):
                 i += 1
             else:
                 console.warn(f"{filename}: uncaught character {c!r}, skipping it")
-                input("Press any key to continue...")
                 i += 1
 
         return ret, len(ret)
